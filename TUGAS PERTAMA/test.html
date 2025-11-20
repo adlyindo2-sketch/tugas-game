@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Boss Battle Arena</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+    
+    body {
+      background: linear-gradient(135deg, #1a0a0a 0%, #4a0000 50%, #1a0a0a 100%);
+      position: relative;
+      overflow-x: hidden;
+    }
+    
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: 
+        radial-gradient(circle at 20% 50%, rgba(255, 0, 0, 0.1) 1px, transparent 1px),
+        radial-gradient(circle at 80% 80%, rgba(255, 0, 0, 0.1) 1px, transparent 1px);
+      background-size: 50px 50px;
+      animation: float 20s infinite linear;
+      pointer-events: none;
+    }
+    
+    @keyframes float {
+      0% { transform: translateY(0); }
+      100% { transform: translateY(-50px); }
+    }
+    
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      25% { transform: translateX(-5px); }
+      75% { transform: translateX(5px); }
+    }
+    
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.05); }
+    }
+    
+    @keyframes glow {
+      0%, 100% { box-shadow: 0 0 20px rgba(255, 0, 0, 0.5); }
+      50% { box-shadow: 0 0 40px rgba(255, 0, 0, 0.8); }
+    }
+    
+    @keyframes attackSlash {
+      0% { opacity: 0; transform: translateX(-100%) rotate(-45deg); }
+      50% { opacity: 1; }
+      100% { opacity: 0; transform: translateX(100%) rotate(-45deg); }
+    }
+    
+    @keyframes hitEffect {
+      0%, 100% { transform: scale(1); opacity: 0; }
+      50% { transform: scale(1.5); opacity: 1; }
+    }
+    
+    @keyframes stun {
+      0%, 100% { transform: rotate(0deg); }
+      25% { transform: rotate(-10deg); }
+      75% { transform: rotate(10deg); }
+    }
+    
+    .shake { animation: shake 0.3s; }
+    .pulse { animation: pulse 0.5s; }
+    .glow { animation: glow 2s infinite; }
+    .stunned { animation: stun 0.3s infinite; }
+    
+    .attack-effect {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      font-size: 100px;
+      pointer-events: none;
+      z-index: 100;
+    }
+    
+    .slash-effect {
+      animation: attackSlash 0.5s ease-out;
+    }
+    
+    .hit-effect {
+      animation: hitEffect 0.6s ease-out;
+    }
+    
+    .damage-number {
+      position: absolute;
+      font-size: 32px;
+      font-weight: bold;
+      animation: floatUp 1s ease-out forwards;
+      pointer-events: none;
+      z-index: 101;
+    }
+    
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translateY(0); }
+      100% { opacity: 0; transform: translateY(-80px); }
+    }
+    
+    .character {
+      font-size: 80px;
+      filter: drop-shadow(0 4px 8px rgba(0,0,0,0.3));
+    }
+    
+    .boss-character {
+      font-size: 120px;
+      filter: drop-shadow(0 6px 12px rgba(255,0,0,0.5));
+    }
+    
+    .game-title {
+      font-family: 'Press Start 2P', cursive;
+      text-shadow: 4px 4px 0 rgba(0,0,0,0.5);
+    }
+    
+    .hp-bar {
+      transition: width 0.3s ease;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+    }
+    
+    .energy-bar {
+      transition: width 0.3s ease;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.3);
+    }
+    
+    .cooldown-overlay {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.7);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 0.5rem;
+      font-size: 24px;
+      font-weight: bold;
+      color: #ff4444;
+    }
+  </style>
+</head>
+<body class="text-white font-sans min-h-screen">
+
+  <div class="max-w-6xl mx-auto py-8 px-4 relative z-10">
+
+    <h1 class="text-center text-4xl font-bold mb-2 game-title glow">⚔️ BOSS BATTLE ARENA ⚔️</h1>
+    <p class="text-center text-red-400 mb-8 text-lg font-bold">💀 Defeat the Dark Lord! 💀</p>
+
+    <!-- Arena Pertarungan -->
+    <div class="grid grid-cols-2 gap-8 mb-8">
+
+      <!-- Player Card -->
+      <div id="pemainCard" class="bg-gradient-to-br from-blue-600 to-blue-900 rounded-2xl p-6 shadow-2xl border-4 border-blue-400 transform transition-transform relative">
+        <div class="flex justify-between items-start mb-4">
+          <div>
+            <h2 class="text-2xl font-bold mb-1">⚔️ WARRIOR</h2>
+            <p class="text-sm text-blue-200" id="pemainNama">Andi - The Hero</p>
+          </div>
+          <div class="character">🛡️</div>
+        </div>
+        
+        <!-- HP Bar -->
+        <div class="mb-3">
+          <div class="flex justify-between text-xs mb-1">
+            <span>❤️ HP</span>
+            <span id="pemainHP">100/100</span>
+          </div>
+          <div class="w-full bg-gray-700 rounded-full h-6 overflow-hidden">
+            <div id="pemainHPBar" class="hp-bar bg-gradient-to-r from-red-500 to-pink-500 h-full" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- Energy Bar -->
+        <div class="mb-4">
+          <div class="flex justify-between text-xs mb-1">
+            <span>⚡ Energy</span>
+            <span id="pemainEnergi">5/5</span>
+          </div>
+          <div class="w-full bg-gray-700 rounded-full h-6 overflow-hidden">
+            <div id="pemainEnergiBar" class="energy-bar bg-gradient-to-r from-yellow-400 to-orange-500 h-full" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- Status Effects -->
+        <div id="pemainStatus" class="mb-4 text-xs h-5"></div>
+
+        <!-- Action Buttons -->
+        <div class="space-y-2">
+          <button id="skill1" onclick="serang('quick')" class="w-full bg-yellow-500 hover:bg-yellow-600 p-3 rounded-lg shadow-lg font-bold transition-all transform hover:scale-105 flex items-center justify-between relative">
+            <span>⚡ Quick Slash</span>
+            <span class="text-xs bg-yellow-700 px-2 py-1 rounded">1⚡ | 1 Turn CD</span>
+          </button>
+          <button id="skill2" onclick="serang('power')" class="w-full bg-orange-600 hover:bg-orange-700 p-3 rounded-lg shadow-lg font-bold transition-all transform hover:scale-105 flex items-center justify-between relative">
+            <span>💥 Power Strike</span>
+            <span class="text-xs bg-orange-800 px-2 py-1 rounded">2⚡ | 1 Turn CD</span>
+          </button>
+          <button id="skill3" onclick="serang('heavy')" class="w-full bg-red-600 hover:bg-red-700 p-3 rounded-lg shadow-lg font-bold transition-all transform hover:scale-105 flex items-center justify-between relative">
+            <span>🔥 Heavy Blow</span>
+            <span class="text-xs bg-red-800 px-2 py-1 rounded">3⚡ | 2 Turn CD</span>
+          </button>
+          <button id="skill4" onclick="serang('ultimate')" class="w-full bg-purple-600 hover:bg-purple-700 p-3 rounded-lg shadow-lg font-bold transition-all transform hover:scale-105 flex items-center justify-between relative glow">
+            <span>⭐ Ultimate Slash</span>
+            <span class="text-xs bg-purple-800 px-2 py-1 rounded">4⚡ | 2 Turn CD</span>
+          </button>
+          <button id="skill5" onclick="serang('stun')" class="w-full bg-indigo-600 hover:bg-indigo-700 p-3 rounded-lg shadow-lg font-bold transition-all transform hover:scale-105 flex items-center justify-between relative glow">
+            <span>⚡ Thunder Stun</span>
+            <span class="text-xs bg-indigo-800 px-2 py-1 rounded">5⚡ | 2 Turn CD</span>
+          </button>
+          <button id="healBtn" onclick="makan()" class="w-full bg-green-600 hover:bg-green-700 p-3 rounded-lg shadow-lg font-bold transition-all transform hover:scale-105 relative">
+            🍖 Heal (+20% Defense) | 2 Turn CD
+          </button>
+        </div>
+      </div>
+
+      <!-- Boss Card -->
+      <div id="bossCard" class="bg-gradient-to-br from-red-800 to-black rounded-2xl p-6 shadow-2xl border-4 border-red-600 transform transition-transform relative">
+        <div class="flex justify-between items-start mb-4">
+          <div>
+            <h2 class="text-3xl font-bold mb-1 text-red-500">👹 BOSS</h2>
+            <p class="text-sm text-red-300" id="bossNama">Dark Lord - Destroyer</p>
+          </div>
+          <div class="boss-character">💀</div>
+        </div>
+        
+        <!-- HP Bar -->
+        <div class="mb-3">
+          <div class="flex justify-between text-xs mb-1">
+            <span>❤️ HP</span>
+            <span id="bossHP">300/300</span>
+          </div>
+          <div class="w-full bg-gray-700 rounded-full h-6 overflow-hidden">
+            <div id="bossHPBar" class="hp-bar bg-gradient-to-r from-red-600 to-red-900 h-full" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- Energy Bar -->
+        <div class="mb-4">
+          <div class="flex justify-between text-xs mb-1">
+            <span>⚡ Energy</span>
+            <span id="bossEnergi">5/5</span>
+          </div>
+          <div class="w-full bg-gray-700 rounded-full h-6 overflow-hidden">
+            <div id="bossEnergiBar" class="energy-bar bg-gradient-to-r from-red-400 to-orange-500 h-full" style="width: 100%"></div>
+          </div>
+        </div>
+
+        <!-- Status Effects -->
+        <div id="bossStatus" class="mb-4 text-xs h-5"></div>
+
+        <!-- Boss Info -->
+        <div class="bg-red-900 bg-opacity-50 p-4 rounded-lg">
+          <p class="text-sm font-bold text-center mb-2">🔥 BOSS TRAITS 🔥</p>
+          <ul class="text-xs space-y-1">
+            <li>💪 HP Sangat Tinggi (300 HP)</li>
+            <li>🚫 Tidak Bisa Heal</li>
+            <li>⚔️ Serangan Brutal</li>
+            <li>🎯 AI Agresif</li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Battle Statistics -->
+    <div class="grid grid-cols-3 gap-4 mb-8">
+      <div class="bg-gray-900 bg-opacity-80 rounded-xl p-4 text-center border-2 border-gray-700">
+        <p class="text-2xl font-bold text-yellow-400" id="totalDamage">0</p>
+        <p class="text-xs text-gray-400">Total Damage</p>
+      </div>
+      <div class="bg-gray-900 bg-opacity-80 rounded-xl p-4 text-center border-2 border-gray-700">
+        <p class="text-2xl font-bold text-purple-400" id="turnCount">1</p>
+        <p class="text-xs text-gray-400">Turn</p>
+      </div>
+      <div class="bg-gray-900 bg-opacity-80 rounded-xl p-4 text-center border-2 border-gray-700">
+        <p class="text-2xl font-bold text-green-400" id="totalHeal">0</p>
+        <p class="text-xs text-gray-400">Total Healing</p>
+      </div>
+    </div>
+
+    <!-- Battle Log -->
+    <div class="bg-gray-900 bg-opacity-80 rounded-2xl p-6 shadow-2xl border-2 border-gray-700">
+      <h2 class="text-xl font-bold mb-3 flex items-center justify-between">
+        <span>📜 Battle Log</span>
+        <button onclick="clearLog()" class="text-xs bg-gray-700 hover:bg-gray-600 px-3 py-1 rounded">Clear</button>
+      </h2>
+      <div id="log" class="text-sm h-64 overflow-y-auto space-y-2 border border-gray-700 p-4 rounded-lg bg-black bg-opacity-30"></div>
+    </div>
+
+  </div>
+
+  <script>
+    // Constructor Function Pemain
+    function Pemain(nama, energi) {
+      this.nama = nama;
+      this.energi = energi;
+      this.maxEnergi = energi;
+      this.hp = 100;
+      this.maxHP = 100;
+      this.defending = false;
+
+      this.makan = function(porsi) {
+        const oldHP = this.hp;
+        this.hp = Math.min(this.hp + porsi, this.maxHP);
+        const healed = this.hp - oldHP;
+        addLog(`🍖 ${this.nama} makan dan memulihkan ${healed} HP!`, 'heal');
+        return healed;
+      }
+
+      this.damage = function(attack) {
+        let finalDamage = attack;
+        if (this.defending) {
+          finalDamage = Math.floor(attack * 0.8); // 20% defense
+          addLog(`🛡️ ${this.nama} bertahan! Damage berkurang 20% (${attack} → ${finalDamage})`, 'defend');
+        }
+        this.hp -= finalDamage;
+        if (this.hp < 0) this.hp = 0;
+        addLog(`⚔️ ${this.nama} menerima ${finalDamage} damage!`, 'damage');
+        return finalDamage;
+      }
+
+      this.regenEnergi = function() {
+        if (this.energi < this.maxEnergi) {
+          this.energi++;
+        }
+      }
+    }
+
+    // Constructor Function Boss (tidak bisa heal)
+    function Boss(nama, energi) {
+      this.nama = nama;
+      this.energi = energi;
+      this.maxEnergi = energi;
+      this.hp = 300; // HP boss sangat besar
+      this.maxHP = 300;
+      this.stunned = false; // status stun
+
+      this.damage = function(attack) {
+        this.hp -= attack;
+        if (this.hp < 0) this.hp = 0;
+        addLog(`⚔️ ${this.nama} menerima ${attack} damage!`, 'damage');
+        return attack;
+      }
+
+      this.regenEnergi = function() {
+        if (this.energi < this.maxEnergi) {
+          this.energi++;
+        }
+      }
+    }
+
+    // Inisialisasi
+    let pemain1 = new Pemain('Andi', 5);
+    let boss = new Boss('Dark Lord', 5);
+    let giliranPemain = true;
+    let gameOver = false;
+    let turnCounter = 1;
+    let stats = { totalDamage: 0, totalHeal: 0 };
+
+    // Cooldowns berbasis turn
+    let cooldowns = {
+      quick: 0,
+      power: 0,
+      heavy: 0,
+      ultimate: 0,
+      stun: 0,
+      heal: 0
+    };
+
+    // Skills Configuration 
+    const skills = {
+      quick: { nama: 'Quick Slash', damage: [10, 15], cost: 1, cd: 1, emoji: '⚡', effect: '💨' },
+      power: { nama: 'Power Strike', damage: [20, 25], cost: 2, cd: 1, emoji: '💥', effect: '💢' },
+      heavy: { nama: 'Heavy Blow', damage: [30, 40], cost: 3, cd: 2, emoji: '🔥', effect: '🔥' },
+      ultimate: { nama: 'Ultimate Slash', damage: [45, 60], cost: 4, cd: 2, emoji: '⭐', effect: '💫' },
+      stun: { nama: 'Thunder Stun', damage: [25, 35], cost: 5, cd: 2, emoji: '⚡', effect: '💥', stun: true }
+      };
+
+    // Update UI
+    function updateUI() {
+      // Pemain
+      document.getElementById("pemainHP").innerText = `${pemain1.hp}/${pemain1.maxHP}`;
+      document.getElementById("pemainHPBar").style.width = `${(pemain1.hp / pemain1.maxHP) * 100}%`;
+      document.getElementById("pemainEnergi").innerText = `${pemain1.energi}/${pemain1.maxEnergi}`;
+      document.getElementById("pemainEnergiBar").style.width = `${(pemain1.energi / pemain1.maxEnergi) * 100}%`;
+      
+      // Boss
+      document.getElementById("bossHP").innerText = `${boss.hp}/${boss.maxHP}`;
+      document.getElementById("bossHPBar").style.width = `${(boss.hp / boss.maxHP) * 100}%`;
+      document.getElementById("bossEnergi").innerText = `${boss.energi}/${boss.maxEnergi}`;
+      document.getElementById("bossEnergiBar").style.width = `${(boss.energi / boss.maxEnergi) * 100}%`;
+
+      // Status
+      document.getElementById("pemainStatus").innerHTML = pemain1.defending ? '🛡️ <span class="text-green-400">Defending (20%)</span>' : '';
+      document.getElementById("bossStatus").innerHTML = boss.stunned ? '⚡ <span class="text-yellow-400 font-bold">STUNNED!</span>' : '';
+      
+      // Stats
+      document.getElementById("turnCount").innerText = turnCounter;
+      document.getElementById("totalDamage").innerText = stats.totalDamage;
+      document.getElementById("totalHeal").innerText = stats.totalHeal;
+
+      // Update boss card stun effect
+      if (boss.stunned) {
+        document.getElementById('bossCard').classList.add('stunned');
+      } else {
+        document.getElementById('bossCard').classList.remove('stunned');
+      }
+    }
+
+    // Visual Effects
+    function showAttackEffect(targetId, emoji) {
+      const target = document.getElementById(targetId);
+      const effect = document.createElement('div');
+      effect.className = 'attack-effect slash-effect';
+      effect.innerHTML = emoji;
+      target.appendChild(effect);
+      setTimeout(() => effect.remove(), 600);
+    }
+
+    function showDamageNumber(targetId, damage, isHeal = false) {
+      const target = document.getElementById(targetId);
+      const dmgNum = document.createElement('div');
+      dmgNum.className = 'damage-number';
+      dmgNum.style.color = isHeal ? '#4ade80' : '#ef4444';
+      dmgNum.style.left = `${Math.random() * 50 + 25}%`;
+      dmgNum.innerHTML = isHeal ? `+${damage}` : `-${damage}`;
+      target.appendChild(dmgNum);
+      setTimeout(() => dmgNum.remove(), 1000);
+    }
+
+    function shakeElement(id) {
+      const el = document.getElementById(id);
+      el.classList.add('shake');
+      setTimeout(() => el.classList.remove('shake'), 300);
+    }
+
+    // Cooldown System
+    function startCooldown(skillName, duration) {
+      cooldowns[skillName] = Date.now() + duration;
+      const btnId = skillName === 'heal' ? 'healBtn' : `skill${['quick','power','heavy','ultimate','stun'].indexOf(skillName) + 1}`;
+      const btn = document.getElementById(btnId);
+      btn.disabled = true;
+      btn.style.opacity = '0.5';
+      
+      const overlay = document.createElement('div');
+      overlay.className = 'cooldown-overlay';
+      overlay.id = `cd-${skillName}`;
+      btn.appendChild(overlay);
+      
+      updateCooldownDisplay(skillName, duration);
+    }
+
+    function updateCooldownDisplay(skillName, duration) {
+      const interval = setInterval(() => {
+        const remaining = cooldowns[skillName] - Date.now();
+        if (remaining <= 0) {
+          clearInterval(interval);
+          const btnId = skillName === 'heal' ? 'healBtn' : `skill${['quick','power','heavy','ultimate','stun'].indexOf(skillName) + 1}`;
+          const btn = document.getElementById(btnId);
+          btn.disabled = false;
+          btn.style.opacity = '1';
+          const overlay = document.getElementById(`cd-${skillName}`);
+          if (overlay) overlay.remove();
+        } else {
+          const overlay = document.getElementById(`cd-${skillName}`);
+          if (overlay) {
+            overlay.innerText = (remaining / 1000).toFixed(1) + 's';
+          }
+        }
+      }, 100);
+    }
+
+    // Attack Function
+    function serang(tipeSkill) {
+      if (!giliranPemain || gameOver) {
+        addLog("❌ Belum giliranmu atau game sudah selesai!", 'damage');
+        return;
+      }
+
+      // Check cooldown
+      if (Date.now() < cooldowns[tipeSkill]) {
+        addLog(`❌ Skill masih cooldown!`, 'damage');
+        return;
+      }
+
+      const skill = skills[tipeSkill];
+      
+      // Check energy
+      if (pemain1.energi < skill.cost) {
+        addLog(`❌ Energy tidak cukup! Butuh ${skill.cost} energy.`, 'damage');
+        return;
+      }
+
+      // Use energy
+      pemain1.energi -= skill.cost;
+      
+      // Calculate damage
+      const damage = Math.floor(Math.random() * (skill.damage[1] - skill.damage[0] + 1)) + skill.damage[0];
+      addLog(`${skill.emoji} ${pemain1.nama} menggunakan ${skill.nama}!`, 'skill');
+      
+      // Visual effects
+      showAttackEffect('bossCard', skill.effect);
+      setTimeout(() => {
+        boss.damage(damage);
+        showDamageNumber('bossCard', damage, false);
+        shakeElement('bossCard');
+        stats.totalDamage += damage;
+        
+        // Apply stun if stun skill
+        if (skill.stun) {
+          boss.stunned = true;
+          addLog(`⚡ Boss STUNNED selama 1 giliran!`, 'skill');
+        }
+        
+        updateUI();
+      }, 300);
+      
+      pemain1.defending = false;
+      giliranPemain = false;
+      turnCounter++;
+      
+      // Start cooldown
+      startCooldown(tipeSkill, skill.cd);
+
+      checkDeath();
+      updateUI();
+
+      if (!gameOver) {
+        setTimeout(giliranBoss, 1500);
+      }
+    }
+
+    // Boss Turn
+    function giliranBoss() {
+      if (giliranPemain || gameOver) return;
+
+      // Check if stunned
+      if (boss.stunned) {
+        addLog(`💫 Boss masih STUNNED! Skip giliran!`, 'info');
+        boss.stunned = false;
+        giliranPemain = true;
+        pemain1.regenEnergi();
+        boss.regenEnergi();
+        checkDeath();
+        updateUI();
+        return;
+      }
+
+      // Boss AI - Very Aggressive
+      const hpPercent = boss.hp / boss.maxHP;
+      const pemainHpPercent = pemain1.hp / pemain1.maxHP;
+      
+      let tipeSerang = null;
+      
+      // Boss always attacks (no heal option)
+      if (pemainHpPercent < 0.3 && boss.energi >= 4) {
+        tipeSerang = 'ultimate'; // Finish player
+      } else if (boss.energi >= 4 && Math.random() < 0.4) {
+        tipeSerang = 'ultimate';
+      } else if (boss.energi >= 3 && Math.random() < 0.5) {
+        tipeSerang = 'heavy';
+      } else if (boss.energi >= 2) {
+        tipeSerang = 'power';
+      } else if (boss.energi >= 1) {
+        tipeSerang = 'quick';
+      } else {
+        // Boss has no energy, skip turn
+        addLog(`💤 Boss tidak punya energy, skip turn!`, 'info');
+        giliranPemain = true;
+        pemain1.regenEnergi();
+        boss.regenEnergi();
+        updateUI();
+        return;
+      }
+      
+      bossSerang(tipeSerang);
+    }
+
+    function bossSerang(tipeSkill) {
+      const skill = skills[tipeSkill];
+      
+      if (boss.energi < skill.cost) {
+        giliranPemain = true;
+        pemain1.regenEnergi();
+        boss.regenEnergi();
+        updateUI();
+        return;
+      }
+      
+      boss.energi -= skill.cost;
+      
+      const damage = Math.floor(Math.random() * (skill.damage[1] - skill.damage[0] + 1)) + skill.damage[0];
+      addLog(`${skill.emoji} ${boss.nama} menggunakan ${skill.nama}!`, 'skill');
+      
+      showAttackEffect('pemainCard', skill.effect);
+      setTimeout(() => {
+        pemain1.damage(damage);
+        showDamageNumber('pemainCard', damage, false);
+        shakeElement('pemainCard');
+        
+        giliranPemain = true;
+        pemain1.regenEnergi();
+        boss.regenEnergi();
+        checkDeath();
+        updateUI();
+      }, 300);
+    }
+
+    // Heal Function
+    function makan() {
+      if (!giliranPemain || gameOver) {
+        addLog("❌ Belum giliranmu atau game sudah selesai!", 'damage');
+        return;
+      }
+
+      // Check cooldown
+      if (Date.now() < cooldowns.heal) {
+        addLog(`❌ Heal masih cooldown!`, 'damage');
+        return;
+      }
+
+      const heal = Math.floor(Math.random() * 10) + 15;
+      const healed = pemain1.makan(heal);
+      pemain1.defending = true;
+      addLog(`🛡️ ${pemain1.nama} bertahan! Defense 20% aktif!`, 'defend');
+      
+      showAttackEffect('pemainCard', '💚');
+      showDamageNumber('pemainCard', healed, true);
+      document.getElementById('pemainCard').classList.add('pulse');
+      setTimeout(() => document.getElementById('pemainCard').classList.remove('pulse'), 500);
+      
+      stats.totalHeal += healed;
+      giliranPemain = false;
+      turnCounter++;
+      
+      // Start cooldown 2 seconds
+      startCooldown('heal', 2000);
+      
+      updateUI();
+      
+      if (!gameOver) {
+        setTimeout(giliranBoss, 1500);
+      }
+    }
+
+    // Check Win/Lose
+    function checkDeath() {
+      if (pemain1.hp <= 0) {
+        addLog("💀 GAME OVER! Kamu Kalah Melawan Boss!", 'lose');
+        gameOver = true;
+        setTimeout(() => {
+          if (confirm("Game Over! Coba lagi?")) {
+            location.reload();
+          }
+        }, 1000);
+      }
+      if (boss.hp <= 0) {
+        addLog("🎉 VICTORY! Kamu Mengalahkan Boss! SELAMAT!", 'win');
+        addLog(`📊 Stats Akhir - Damage: ${stats.totalDamage} | Healing: ${stats.totalHeal} | Turn: ${turnCounter}`, 'info');
+        gameOver = true;
+        setTimeout(() => {
+          if (confirm("MENANG! Main lagi?")) {
+            location.reload();
+          }
+        }, 1000);
+      }
+    }
+
+    // Add Log
+    function addLog(text, type = 'normal') {
+      const logBox = document.getElementById("log");
+      const colors = {
+        damage: 'text-red-400',
+        heal: 'text-green-400',
+        defend: 'text-blue-400',
+        skill: 'text-yellow-400',
+        info: 'text-purple-400',
+        win: 'text-green-500 font-bold text-lg',
+        lose: 'text-red-500 font-bold text-lg'
+      };
+      const color = colors[type] || 'text-gray-300';
+      const time = new Date().toLocaleTimeString();
+      logBox.innerHTML = `<p class="${color}">• [${time}] ${text}</p>` + logBox.innerHTML;
+    }
+
+    function clearLog() {
+      document.getElementById("log").innerHTML = '';
+    }
+
+    // Initialize
+    updateUI();
+    addLog("⚔️ Boss Battle dimulai! Kalahkan Dark Lord!", 'info');
+    addLog("💡 Tips: Gunakan Thunder Stun (5⚡) untuk stun boss 1 giliran!", 'info');
+  </script>
+</body>
+</html>
